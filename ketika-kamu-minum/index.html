@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ketika Kamu Minum — Animasi Stickman 3D</title>
+  <title>Ketika Kamu Minum — 3D Background + 2D Stickman</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -16,23 +16,23 @@
       justify-content: center;
       font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
     }
-    #wrap {
-      position: relative;
+    #stage {
       width: 1080px;
       height: 1920px;
+      display: block;
       max-width: 100vw;
       max-height: 100vh;
-      aspect-ratio: 9 / 16;
+      object-fit: contain;
       background: #0b0b0e;
     }
-    #c, #hud {
+    #preload {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
     }
-    #hud { pointer-events: none; }
     #preview-ui {
       position: fixed;
       bottom: 18px;
@@ -67,9 +67,16 @@
   </style>
 </head>
 <body>
-  <div id="wrap">
-    <canvas id="c" width="1080" height="1920"></canvas>
-    <canvas id="hud" width="1080" height="1920"></canvas>
+  <canvas id="stage" width="1080" height="1920"></canvas>
+
+  <!-- Hidden preload tags so Playwright wait_until="networkidle" guarantees all 3D BGs are decoded -->
+  <div id="preload">
+    <img id="bg-river" src="assets/bg1_river_desert.jpg" alt="River Desert" />
+    <img id="bg-desert" src="assets/bg2_desert_dunes.jpg" alt="Desert Dunes" />
+    <img id="bg-highway" src="assets/bg3_desert_highway.jpg" alt="Desert Highway" />
+    <img id="bg-kitchen" src="assets/bg4_kitchen_glass.jpg" alt="Kitchen Ice Glass" />
+    <img id="bg-pool" src="assets/bg5_pool_backyard.jpg" alt="Backyard Pool" />
+    <img id="bg-city" src="assets/bg6_city_street.jpg" alt="City Street" />
   </div>
 
   <div id="preview-ui">
@@ -79,7 +86,6 @@
   </div>
 
   <audio id="vo-audio" src="assets/kutukan_air_pov_saya_v2.mp3" preload="metadata"></audio>
-  <script src="vendor/three.min.js"></script>
-  <script src="film3d.js"></script>
+  <script src="film.js"></script>
 </body>
 </html>
