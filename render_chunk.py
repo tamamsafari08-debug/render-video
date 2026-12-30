@@ -8,6 +8,7 @@ parser.add_argument("--chunk", type=int, required=True)
 parser.add_argument("--total-chunks", type=int, required=True)
 parser.add_argument("--duration", type=float, required=True)
 parser.add_argument("--fps", type=int, required=True)
+parser.add_argument("--html", type=str, default="index.html")
 args = parser.parse_args()
 
 total_frames = int(args.duration * args.fps)
@@ -16,7 +17,7 @@ start_frame = args.chunk * frames_per_chunk
 end_frame = total_frames if args.chunk == args.total_chunks - 1 else start_frame + frames_per_chunk
 
 os.makedirs("frames", exist_ok=True)
-html_path = "file://" + os.path.abspath("index.html")
+html_path = "file://" + os.path.abspath(args.html)
 
 with sync_playwright() as p:
     browser = p.chromium.launch(
