@@ -33,33 +33,14 @@
     };
   }
 
-  function paintWithStickerBorder(outCtx, artCanvas, maskCanvas, drawFn) {
-    const S = artCanvas.width;
+  function paintCharacter(outCtx, drawFn) {
+    const S = outCtx.canvas.width;
     const ox = S * 0.5, oy = S * 0.66;
-    const actx = artCanvas.getContext("2d");
-    const mctx = maskCanvas.getContext("2d");
-
-    actx.clearRect(0, 0, S, S);
-    actx.save();
-    actx.translate(ox, oy);
-    drawFn(actx);
-    actx.restore();
-
-    mctx.clearRect(0, 0, S, S);
-    mctx.globalCompositeOperation = "source-over";
-    mctx.drawImage(artCanvas, 0, 0);
-    mctx.globalCompositeOperation = "source-in";
-    mctx.fillStyle = "#ffffff";
-    mctx.fillRect(0, 0, S, S);
-    mctx.globalCompositeOperation = "source-over";
-
     outCtx.clearRect(0, 0, S, S);
-    const r = 9;
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      outCtx.drawImage(maskCanvas, Math.cos(a) * r, Math.sin(a) * r);
-    }
-    outCtx.drawImage(artCanvas, 0, 0);
+    outCtx.save();
+    outCtx.translate(ox, oy);
+    drawFn(outCtx);
+    outCtx.restore();
   }
 
   class SpriteChar {
@@ -70,18 +51,11 @@
       this.canvas.height = this.S;
       this.ctx = this.canvas.getContext("2d");
 
-      this.art = document.createElement("canvas");
-      this.art.width = this.S;
-      this.art.height = this.S;
-      this.mask = document.createElement("canvas");
-      this.mask.width = this.S;
-      this.mask.height = this.S;
-
       this.tex = new T.CanvasTexture(this.canvas);
       this.tex.minFilter = T.LinearFilter;
       this.tex.magFilter = T.LinearFilter;
 
-      // Double-sided alpha-tested material so it blends into 3D light & casts REAL 3D shadows!
+      // Clean alpha-tested material without white border — blends naturally with 3D lighting & casts REAL 3D shadows!
       this.mat = new T.MeshLambertMaterial({
         map: this.tex,
         transparent: false,
@@ -90,7 +64,6 @@
       });
 
       const geo = new T.PlaneGeometry(size, size);
-      // Shift geometry up so y=0 is right at the character's feet!
       geo.translate(0, size * 0.41, 0);
       this.mesh = new T.Mesh(geo, this.mat);
       this.mesh.castShadow = true;
@@ -116,12 +89,12 @@
     update(opts) {
       const {
         facing = 1,
-        role = "hero",       // "hero" | "driver" | "poor" | "woman"
-        pose = "stand",      // "stand" | "walk" | "kneel" | "prone" | "sit" | "slump" | "dive" | "collapse"
+        role = "hero",
+        pose = "stand",
         walkPhase = 0,
         lean = 0,
         headTilt = 0,
-        expr = "neutral",    // "neutral" | "happy" | "drink" | "shock" | "spit" | "nervous" | "relieved" | "ecstatic" | "exhausted" | "smirk" | "beg" | "cold" | "squint"
+        expr = "neutral",
         t = 0,
         lHand = null,
         rHand = null,
@@ -131,18 +104,24 @@
         propFn = null,
       } = opts;
 
-      paintWithStickerBorder(this.ctx, this.art, this.mask, (c) => {
-        c.scale(facing * 0.86, 0.86);
+      paintCharacter(this.ctx, (c) => {
+        const walkBob = pose === "walk" ? -Math.abs(Math.sin(walkPhase)) * 10 : 0;
+        const squashX = pose === "walk" ? 1 + Math.sin(walkPhase * 2) * 0.025 : 1 + Math.sin(t * 3.1) * 0.012;
+        const squashY = 2 - squashX;
+        c.translate(0, walkBob);
+        c.scale(facing * 0.88 * squashX, 0.88 * squashY);
         c.lineCap = "round";
         c.lineJoin = "round";
 
-        const breathe = Math.sin(t * 2.8) * 2.5;
+        const breathe = Math.sin(t * 3.1) * 3.5;
         const hipX = 0, hipY = 0, torsoLen = 104;
-        const shX = hipX + Math.sin(lean) * torsoLen;
-        const shY = hipY - Math.cos(lean) * torsoLen + breathe;
+        const liveLean = lean + Math.sin(t * 2.1) * 0.022;
+        const shX = hipX + Math.sin(liveLean) * torsoLen;
+        const shY = hipY - Math.cos(liveLean) * torsoLen + breathe;
         const headR = 54;
-        const headX = shX + Math.sin(lean * 0.7 + headTilt) * (headR + 8);
-        const headY = shY - Math.cos(lean * 0.7 + headTilt) * (headR + 8);
+        const liveHeadTilt = headTilt + Math.sin(t * 2.4 + 0.8) * 0.035;
+        const headX = shX + Math.sin(liveLean * 0.7 + liveHeadTilt) * (headR + 8);
+        const headY = shY - Math.cos(liveLean * 0.7 + liveHeadTilt) * (headR + 8);
 
         let lFoot, rFoot;
         const thigh = 76, shin = 76;
@@ -303,12 +282,22 @@
         if (propFn) propFn(c, { lArm, rArm, headX, headY, shX, shY });
         drawArm(rArm, shX + 12, shY + 12, Boolean(rHand));
 
-        // Head & Expressive Face
+        // Head & Expressive Face with subtle warm cel-shading
         c.save();
         c.translate(headX, headY);
-        c.rotate(headTilt);
-        c.fillStyle = "#f9f6ef"; c.strokeStyle = "#16141a"; c.lineWidth = 6.5;
-        c.beginPath(); c.arc(0, 0, headR, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.rotate(liveHeadTilt);
+        c.fillStyle = "#faf5ea"; c.strokeStyle = "#16141a"; c.lineWidth = 6.5;
+        c.beginPath(); c.arc(0, 0, headR, 0, Math.PI * 2); c.fill();
+        // Soft cel shadow crescent on back of head
+        c.save();
+        c.beginPath(); c.arc(0, 0, headR - 2, 0, Math.PI * 2); c.clip();
+        c.fillStyle = "rgba(120, 95, 80, 0.14)";
+        c.beginPath(); c.arc(-22, 12, headR * 0.95, 0, Math.PI * 2); c.fill();
+        c.restore();
+        c.beginPath(); c.arc(0, 0, headR, 0, Math.PI * 2); c.stroke();
+
+        const blinkCycle = (t * 0.34 + (role.length * 0.27)) % 1;
+        const isBlinking = blinkCycle > 0.955 && expr !== "shock" && expr !== "spit" && expr !== "squint";
 
         const ex1 = -4, ex2 = 24, ey = -8;
         if (role === "woman") {
@@ -321,7 +310,13 @@
           c.strokeStyle = "#16141a"; c.lineWidth = 4.5;
           c.beginPath(); c.moveTo(-4, 22); c.quadraticCurveTo(10, 24, 22, 20); c.stroke();
         } else {
-          if (expr === "squint") {
+          if (isBlinking) {
+            c.strokeStyle = "#16141a"; c.lineWidth = 4.5;
+            c.beginPath();
+            c.moveTo(ex1 - 8, ey); c.lineTo(ex1 + 8, ey);
+            c.moveTo(ex2 - 8, ey); c.lineTo(ex2 + 8, ey);
+            c.stroke();
+          } else if (expr === "squint") {
             c.strokeStyle = "#16141a"; c.lineWidth = 5;
             c.beginPath();
             c.moveTo(ex1 - 10, ey - 8); c.lineTo(ex1 + 6, ey); c.lineTo(ex1 - 10, ey + 8);
@@ -356,12 +351,14 @@
 
           c.strokeStyle = "#16141a"; c.lineWidth = 4.8;
           if (expr === "spit") {
-            c.fillStyle = "#2b1216"; c.beginPath(); c.ellipse(12, 22, 18, 15, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+            const cough = 1 + Math.sin(t * 22) * 0.16;
+            c.fillStyle = "#2b1216"; c.beginPath(); c.ellipse(12, 22, 18 * cough, 15 * cough, 0, 0, Math.PI * 2); c.fill(); c.stroke();
             c.fillStyle = "#d95b66"; c.beginPath(); c.ellipse(14, 30, 11, 6, 0, 0, Math.PI * 2); c.fill();
           } else if (expr === "shock") {
             c.fillStyle = "#2b1216"; c.beginPath(); c.ellipse(12, 22, 13, 14, 0, 0, Math.PI * 2); c.fill(); c.stroke();
           } else if (expr === "nervous") {
-            c.beginPath(); c.moveTo(-8, 22); c.quadraticCurveTo(0, 15, 8, 22); c.quadraticCurveTo(16, 28, 24, 21); c.stroke();
+            const wv = Math.sin(t * 32) * 2.5;
+            c.beginPath(); c.moveTo(-8, 22); c.quadraticCurveTo(0, 15 + wv, 8, 22); c.quadraticCurveTo(16, 28 - wv, 24, 21); c.stroke();
           } else if (expr === "ecstatic" || expr === "happy" || expr === "relieved") {
             c.fillStyle = "#2b1216"; c.beginPath(); c.arc(10, 16, 17, 0.08 * Math.PI, 0.92 * Math.PI); c.closePath(); c.fill(); c.stroke();
             c.fillStyle = "#e06c75"; c.beginPath(); c.arc(10, 26, 9, Math.PI, 0); c.fill();
@@ -399,10 +396,6 @@
       this.canvas = document.createElement("canvas");
       this.canvas.width = this.S; this.canvas.height = this.S;
       this.ctx = this.canvas.getContext("2d");
-      this.art = document.createElement("canvas");
-      this.art.width = this.S; this.art.height = this.S;
-      this.mask = document.createElement("canvas");
-      this.mask.width = this.S; this.mask.height = this.S;
 
       this.tex = new T.CanvasTexture(this.canvas);
       this.mat = new T.MeshLambertMaterial({ map: this.tex, alphaTest: 0.45, side: T.DoubleSide });
@@ -418,11 +411,11 @@
     setTransform(x, y, z, rotY = 0) { this.mesh.position.set(x, y, z); this.mesh.rotation.y = rotY; }
     setVisible(v) { this.mesh.visible = v; }
     update(facing, walkPhase, t) {
-      paintWithStickerBorder(this.ctx, this.art, this.mask, (c) => {
-        c.scale(facing * 1.1, 1.1);
+      paintCharacter(this.ctx, (c) => {
+        c.scale(facing * 1.12, 1.12);
         c.lineCap = "round"; c.lineJoin = "round";
         const s1 = Math.sin(walkPhase) * 12, s2 = Math.sin(walkPhase + Math.PI) * 12;
-        c.translate(0, -Math.abs(Math.sin(walkPhase)) * 4);
+        c.translate(0, -Math.abs(Math.sin(walkPhase)) * 5);
         c.strokeStyle = "#16141a"; c.lineWidth = 7;
         c.beginPath();
         c.moveTo(-20, 12); c.lineTo(-22 + s1, 38);

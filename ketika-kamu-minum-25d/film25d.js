@@ -748,8 +748,17 @@
       }
     }
 
+    // Subtle living 3D motion: bobbing ice cubes + organic handheld camera breathing
+    ice1.position.y = 0.43 + Math.sin(t * 2.6) * 0.014;
+    ice1.rotation.y = 0.4 + Math.sin(t * 1.4) * 0.12;
+    ice2.position.y = 0.41 + Math.cos(t * 2.3) * 0.014;
+    ice2.rotation.y = 0.7 - Math.cos(t * 1.2) * 0.12;
+
+    const camDriftX = Math.sin(t * 1.3) * 0.04;
+    const camDriftY = Math.cos(t * 1.1) * 0.03;
+
     cam.fov = fov;
-    cam.position.set(...camPos);
+    cam.position.set(camPos[0] + camDriftX, camPos[1] + camDriftY, camPos[2]);
     cam.lookAt(...camLook);
     cam.updateProjectionMatrix();
 
